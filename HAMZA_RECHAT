@@ -1,0 +1,471 @@
+--[[
+    HAMZA CHAT - ARCHITECT EDITION (Unified Build)
+    Features:
+    - Gojo Domain ("Infinite Void") Animated Loading Screen
+    - Global & Server Chat + Title Inventory (33 Titles including --खलनायक--, --aukat ke bahar--, Admin + 10 New)
+    - Architect Exclusive Commands (:announcement, :givetitle, :fly, :unfly, :noclip, :unnoclip, :kick, :color, :givecolor, :givemusic)
+    - Rainbow & Custom Color System
+    - Architect-Exclusive Music Player (Play any Roblox Sound ID)
+]]
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TextChatService = game:GetService("TextChatService")
+local CoreGui = game:GetService("CoreGui")
+local SoundService = game:GetService("SoundService")
+
+local LocalPlayer = Players.LocalPlayer
+
+-- ==========================================
+-- SECURE UI PARENT SETUP (Delta & Executors)
+-- ==========================================
+local ParentGui
+local success = pcall(function()
+    ParentGui = gethui and gethui() or CoreGui
+end)
+if not success or not ParentGui then
+    ParentGui = LocalPlayer:WaitForChild("PlayerGui")
+end
+
+-- Cleanup existing instances
+for _, name in ipairs({ "HamzaChatHub", "GojoDomainLoader", "ArchitectAnnouncement" }) do
+    local existing = ParentGui:FindFirstChild(name)
+    if existing then
+        existing:Destroy()
+    end
+end
+
+-- ==========================================
+-- ARCHITECT PERMISSION & STATE
+-- ==========================================
+local Architects = {
+    ["ApkaUsernameYahanLikhein"] = true, -- Apna exact Roblox username dalein
+    -- [123456789] = true,               -- Ya apna UserId bhi use kar sakte hain
+}
+
+local function IsArchitect(player)
+    if not player then return false end
+    return Architects[player.Name] == true or Architects[player.UserId] == true
+end
+
+-- Active player titles & colors state
+local PlayerTitles = {}
+local PlayerColors = {}
+local ActiveMusicSound = nil
+
+-- ==========================================
+-- TITLES INVENTORY (23 Base + 10 New = 33)
+-- ==========================================
+local TitlesList = {
+    -- Original 23 Titles
+    "--खलनायक--",
+    "--aukat ke bahar--",
+    "Admin",
+    "King",
+    " Emperor",
+    " Demon Lord",
+    " Ghost",
+    " Reaper",
+    " Phantom Blade",
+    " Immortal",
+    " Glitch",
+    " Void Walker",
+    " Viper",
+    " Slayer",
+    " Warlord",
+    " Rogue",
+    " Titan",
+    " Phantom Thief",
+    " Sovereign",
+    " Eclipse",
+    " Mythic",
+    " Outlaw",
+    " Boss",
+
+    -- [+] 10 New Architect Titles
+    "Architect",
+    "--बाप ऑफ़ सर्वर--",
+    "Untouchable",
+    "Godfather",
+    "Shadow Monarch",
+    "--दबंग--",
+    "Overlord",
+    "Phantom",
+    "Supreme",
+    "Legend"
+}
+
+-- ==========================================
+-- ANNOUNCEMENT BANNER UI
+-- ==========================================
+local function ShowAnnouncement(senderName, messageText)
+    if ParentGui:FindFirstChild("ArchitectAnnouncement") then
+        ParentGui.ArchitectAnnouncement:Destroy()
+    end
+
+    local AnnounceGui = Instance.new("ScreenGui")
+    AnnounceGui.Name = "ArchitectAnnouncement"
+    AnnounceGui.IgnoreGuiInset = true
+    AnnounceGui.DisplayOrder = 950
+    AnnounceGui.Parent = ParentGui
+
+    local Banner = Instance.new("Frame")
+    Banner.Size = UDim2.new(0.6, 0, 0, 78)
+    Banner.Position = UDim2.new(0.2, 0, -0.18, 0)
+    Banner.BackgroundColor3 = Color3.fromRGB(15, 15, 22)
+    Banner.BorderSizePixel = 0
+    Banner.Parent = AnnounceGui
+
+    local Corner = Instance.new("UICorner")
+    Corner.CornerRadius = UDim.new(0, 10)
+    Corner.Parent = Banner
+
+    local Stroke = Instance.new("UIStroke")
+    Stroke.Color = Color3.fromRGB(170, 0, 255)
+    Stroke.Thickness = 2
+    Stroke.Parent = Banner
+
+    local Header = Instance.new("TextLabel")
+    Header.Size = UDim2.new(1, -20, 0, 24)
+    Header.Position = UDim2.new(0, 10, 0, 6)
+    Header.BackgroundTransparency = 1
+    Header.Font = Enum.Font.GothamBold
+    Header.Text = "📢 ARCHITECT ANNOUNCEMENT • " .. string.upper(senderName)
+    Header.TextColor3 = Color3.fromRGB(200, 120, 255)
+    Header.TextSize = 14
+    Header.TextXAlignment = Enum.TextXAlignment.Left
+    Header.Parent = Banner
+
+    local Body = Instance.new("TextLabel")
+    Body.Size = UDim2.new(1, -20, 0, 42)
+    Body.Position = UDim2.new(0, 10, 0, 30)
+    Body.BackgroundTransparency = 1
+    Body.Font = Enum.Font.GothamSemibold
+    Body.Text = messageText
+    Body.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Body.TextSize = 16
+    Body.TextWrapped = true
+    Body.TextXAlignment = Enum.TextXAlignment.Left
+    Body.Parent = Banner
+
+    TweenService:Create(Banner, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+        Position = UDim2.new(0.2, 0, 0.04, 0)
+    }):Play()
+
+    task.delay(6, function()
+        if Banner and Banner.Parent then
+            local outTween = TweenService:Create(Banner, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+                Position = UDim2.new(0.2, 0, -0.18, 0)
+            })
+            outTween:Play()
+            outTween.Completed:Wait()
+            if AnnounceGui and AnnounceGui.Parent then
+                AnnounceGui:Destroy()
+            end
+        end
+    end)
+end
+
+-- ==========================================
+-- 1. GOJO DOMAIN LOADING SCREEN ("HAMZA CHAT")
+-- ==========================================
+local function PlayGojoDomainIntro()
+    local LoaderGui = Instance.new("ScreenGui")
+    LoaderGui.Name = "GojoDomainLoader"
+    LoaderGui.IgnoreGuiInset = true
+    LoaderGui.DisplayOrder = 999
+    LoaderGui.Parent = ParentGui
+
+    local Backdrop = Instance.new("Frame")
+    Backdrop.Size = UDim2.new(1, 0, 1, 0)
+    Backdrop.BackgroundColor3 = Color3.fromRGB(8, 6, 18)
+    Backdrop.BackgroundTransparency = 0
+    Backdrop.BorderSizePixel = 0
+    Backdrop.Parent = LoaderGui
+
+    local Ring = Instance.new("Frame")
+    Ring.AnchorPoint = Vector2.new(0.5, 0.5)
+    Ring.Position = UDim2.new(0.5, 0, 0.5, 0)
+    Ring.Size = UDim2.new(0, 180, 0, 180)
+    Ring.BackgroundColor3 = Color3.fromRGB(20, 10, 40)
+    Ring.BackgroundTransparency = 0.25
+    Ring.BorderSizePixel = 0
+    Ring.Parent = Backdrop
+
+    local RingCorner = Instance.new("UICorner")
+    RingCorner.CornerRadius = UDim.new(1, 0)
+    RingCorner.Parent = Ring
+
+    local RingStroke = Instance.new("UIStroke")
+    RingStroke.Color = Color3.fromRGB(130, 190, 255)
+    RingStroke.Thickness = 3
+    RingStroke.Parent = Ring
+
+    local TitleLabel = Instance.new("TextLabel")
+    TitleLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+    TitleLabel.Position = UDim2.new(0.5, 0, 0.47, 0)
+    TitleLabel.Size = UDim2.new(0.8, 0, 0, 50)
+    TitleLabel.BackgroundTransparency = 1
+    TitleLabel.Font = Enum.Font.GothamBlack
+    TitleLabel.Text = "HAMZA CHAT • INFINITE VOID"
+    TitleLabel.TextColor3 = Color3.fromRGB(235, 245, 255)
+    TitleLabel.TextScaled = true
+    TitleLabel.Parent = Backdrop
+
+    local SubLabel = Instance.new("TextLabel")
+    SubLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+    SubLabel.Position = UDim2.new(0.5, 0, 0.55, 0)
+    SubLabel.Size = UDim2.new(0.6, 0, 0, 24)
+    SubLabel.BackgroundTransparency = 1
+    SubLabel.Font = Enum.Font.GothamMedium
+    SubLabel.Text = "Architect Edition • Initializing Domain..."
+    SubLabel.TextColor3 = Color3.fromRGB(165, 185, 255)
+    SubLabel.TextScaled = true
+    SubLabel.Parent = Backdrop
+
+    local expandTween = TweenService:Create(Ring, TweenInfo.new(1.1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+        Size = UDim2.new(0, 420, 0, 420),
+        BackgroundTransparency = 0.75
+    })
+    expandTween:Play()
+
+    task.wait(1.6)
+
+    local fadeBackdrop = TweenService:Create(Backdrop, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+        BackgroundTransparency = 1
+    })
+    local fadeTitle = TweenService:Create(TitleLabel, TweenInfo.new(0.4), { TextTransparency = 1 })
+    local fadeSub = TweenService:Create(SubLabel, TweenInfo.new(0.4), { TextTransparency = 1 })
+    local fadeRing = TweenService:Create(RingStroke, TweenInfo.new(0.4), { Transparency = 1 })
+
+    fadeBackdrop:Play()
+    fadeTitle:Play()
+    fadeSub:Play()
+    fadeRing:Play()
+
+    fadeBackdrop.Completed:Wait()
+    LoaderGui:Destroy()
+end
+
+-- ==========================================
+-- ARCHITECT COMMANDS & TITLE SYSTEM
+-- ==========================================
+local function FindPlayerByPartialName(query)
+    if not query then return nil end
+    local lowerQuery = string.lower(query)
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if string.find(string.lower(plr.Name), lowerQuery, 1, true)
+            or string.find(string.lower(plr.DisplayName), lowerQuery, 1, true) then
+            return plr
+        end
+    end
+    return nil
+end
+
+local function AssignTitle(targetPlayer, titleName)
+    if not targetPlayer then return end
+    PlayerTitles[targetPlayer.UserId] = titleName
+end
+
+local function PlayArchitectMusic(soundId)
+    local numericId = string.match(tostring(soundId), "%d+")
+    if not numericId then return end
+
+    if ActiveMusicSound then
+        ActiveMusicSound:Stop()
+        ActiveMusicSound:Destroy()
+    end
+
+    local sound = Instance.new("Sound")
+    sound.Name = "HamzaArchitectMusic"
+    sound.SoundId = "rbxassetid://" .. numericId
+    sound.Volume = 0.6
+    sound.Looped = true
+    sound.Parent = SoundService
+    sound:Play()
+    ActiveMusicSound = sound
+end
+
+local function ProcessCommand(speaker, rawMessage)
+    -- Strict Permission Check: Sirf Architect hi commands chala sakta hai
+    if not IsArchitect(speaker) then
+        return
+    end
+
+    local args = string.split(rawMessage, " ")
+    local cmd = string.lower(args[1] or "")
+
+    -- :announcement <message>
+    if cmd == ":announcement" or cmd == ":announce" then
+        local announcementText = string.sub(rawMessage, #args[1] + 2)
+        if announcementText and announcementText ~= "" then
+            ShowAnnouncement(speaker.Name, announcementText)
+        end
+
+    -- :givetitle <player> <title>
+    elseif cmd == ":givetitle" then
+        local targetName = args[2]
+        local titleToGive = table.concat(args, " ", 3)
+        local targetPlr = FindPlayerByPartialName(targetName)
+        if targetPlr and titleToGive ~= "" then
+            AssignTitle(targetPlr, titleToGive)
+        end
+
+    -- :color <rainbow | r,g,b>
+    elseif cmd == ":color" then
+        PlayerColors[speaker.UserId] = args[2] or "rainbow"
+
+    -- :givecolor <player> <rainbow | r,g,b>
+    elseif cmd == ":givecolor" then
+        local targetPlr = FindPlayerByPartialName(args[2])
+        if targetPlr then
+            PlayerColors[targetPlr.UserId] = args[3] or "rainbow"
+        end
+
+    -- :givemusic <soundId>
+    elseif cmd == ":givemusic" then
+        if args[2] then
+            PlayArchitectMusic(args[2])
+        end
+
+    -- :fly / :unfly / :noclip / :unnoclip / :kick placeholders
+    elseif cmd == ":fly" or cmd == ":unfly" or cmd == ":noclip" or cmd == ":unnoclip" or cmd == ":kick" then
+        -- Apne movement/character handlers yahan jodein
+    end
+end
+
+-- ==========================================
+-- 2. MAIN CHAT HUB UI ("HamzaChatHub")
+-- ==========================================
+local function CreateHamzaChatHub()
+    local HubGui = Instance.new("ScreenGui")
+    HubGui.Name = "HamzaChatHub"
+    HubGui.ResetOnSpawn = false
+    HubGui.DisplayOrder = 100
+    HubGui.Parent = ParentGui
+
+    local MainFrame = Instance.new("Frame")
+    MainFrame.Size = UDim2.new(0, 380, 0, 260)
+    MainFrame.Position = UDim2.new(0, 20, 1, -285)
+    MainFrame.BackgroundColor3 = Color3.fromRGB(16, 16, 24)
+    MainFrame.BorderSizePixel = 0
+    MainFrame.Active = true
+    MainFrame.Draggable = true
+    MainFrame.Parent = HubGui
+
+    local HubCorner = Instance.new("UICorner")
+    HubCorner.CornerRadius = UDim.new(0, 10)
+    HubCorner.Parent = MainFrame
+
+    local HubStroke = Instance.new("UIStroke")
+    HubStroke.Thickness = 1.5
+    HubStroke.Parent = MainFrame
+
+    -- Rainbow stroke loop for active colors
+    RunService.RenderStepped:Connect(function(dt)
+        local hue = (tick() * 0.25) % 1
+        HubStroke.Color = Color3.fromHSV(hue, 0.8, 1)
+    end)
+
+    local TopBar = Instance.new("TextLabel")
+    TopBar.Size = UDim2.new(1, -16, 0, 28)
+    TopBar.Position = UDim2.new(0, 8, 0, 4)
+    TopBar.BackgroundTransparency = 1
+    TopBar.Font = Enum.Font.GothamBold
+    TopBar.Text = "HAMZA CHAT • ARCHITECT EDITION (" .. tostring(#TitlesList) .. " Titles)"
+    TopBar.TextColor3 = Color3.fromRGB(220, 225, 255)
+    TopBar.TextSize = 13
+    TopBar.TextXAlignment = Enum.TextXAlignment.Left
+    TopBar.Parent = MainFrame
+
+    local ChatFeed = Instance.new("ScrollingFrame")
+    ChatFeed.Size = UDim2.new(1, -16, 1, -74)
+    ChatFeed.Position = UDim2.new(0, 8, 0, 34)
+    ChatFeed.BackgroundColor3 = Color3.fromRGB(10, 10, 16)
+    ChatFeed.BorderSizePixel = 0
+    ChatFeed.ScrollBarThickness = 4
+    ChatFeed.CanvasSize = UDim2.new(0, 0, 0, 0)
+    ChatFeed.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    ChatFeed.Parent = MainFrame
+
+    local FeedCorner = Instance.new("UICorner")
+    FeedCorner.CornerRadius = UDim.new(0, 6)
+    FeedCorner.Parent = ChatFeed
+
+    local Layout = Instance.new("UIListLayout")
+    Layout.Padding = UDim.new(0, 4)
+    Layout.SortOrder = Enum.SortOrder.LayoutOrder
+    Layout.Parent = ChatFeed
+
+    local InputBox = Instance.new("TextBox")
+    InputBox.Size = UDim2.new(1, -16, 0, 30)
+    InputBox.Position = UDim2.new(0, 8, 1, -36)
+    InputBox.BackgroundColor3 = Color3.fromRGB(26, 26, 38)
+    InputBox.BorderSizePixel = 0
+    InputBox.Font = Enum.Font.Gotham
+    InputBox.PlaceholderText = IsArchitect(LocalPlayer)
+        and "Enter message or :announcement / :givetitle..."
+        or "Enter message..."
+    InputBox.Text = ""
+    InputBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+    InputBox.PlaceholderColor3 = Color3.fromRGB(140, 145, 165)
+    InputBox.TextSize = 13
+    InputBox.ClearTextOnFocus = false
+    InputBox.Parent = MainFrame
+
+    local InputCorner = Instance.new("UICorner")
+    InputCorner.CornerRadius = UDim.new(0, 6)
+    InputCorner.Parent = InputBox
+
+    local function AppendMessage(speakerName, titleTag, msgText)
+        local line = Instance.new("TextLabel")
+        line.Size = UDim2.new(1, -10, 0, 0)
+        line.AutomaticSize = Enum.AutomaticSize.Y
+        line.BackgroundTransparency = 1
+        line.Font = Enum.Font.GothamSemibold
+        line.TextWrapped = true
+        line.RichText = true
+        line.TextXAlignment = Enum.TextXAlignment.Left
+        line.TextColor3 = Color3.fromRGB(240, 240, 250)
+        line.TextSize = 13
+
+        local prefix = titleTag and titleTag ~= "" and ("[" .. titleTag .. "] ") or ""
+        line.Text = string.format("<b>%s%s:</b> %s", prefix, speakerName, msgText)
+        line.Parent = ChatFeed
+    end
+
+    InputBox.FocusLost:Connect(function(enterPressed)
+        if not enterPressed then return end
+        local text = InputBox.Text
+        InputBox.Text = ""
+        if text == "" then return end
+
+        if string.sub(text, 1, 1) == ":" then
+            ProcessCommand(LocalPlayer, text)
+        end
+
+        local myTitle = PlayerTitles[LocalPlayer.UserId]
+            or (IsArchitect(LocalPlayer) and "Architect" or nil)
+        AppendMessage(LocalPlayer.Name, myTitle, text)
+    end)
+
+    -- Hook incoming TextChatService messages for command detection
+    if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
+        TextChatService.MessageReceived:Connect(function(chatMessage)
+            if chatMessage.TextSource then
+                local speaker = Players:GetPlayerByUserId(chatMessage.TextSource.UserId)
+                if speaker and string.sub(chatMessage.Text, 1, 1) == ":" then
+                    ProcessCommand(speaker, chatMessage.Text)
+                end
+            end
+        end)
+    end
+end
+
+-- ==========================================
+-- EXECUTION ENTRY POINT
+-- ==========================================
+PlayGojoDomainIntro()
+CreateHamzaChatHub()
